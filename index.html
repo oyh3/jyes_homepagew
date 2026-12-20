@@ -119,19 +119,6 @@
     .empty {
       color: #6b7280;
     }
-    .hidden {
-      display: none;
-    }
-    .auth-form {
-      display: flex;
-      gap: 8px;
-    }
-    .auth-form input {
-      flex: 1;
-    }
-    .auth-form button {
-      width: 96px;
-    }
     @media (max-width: 560px) {
       form { grid-template-columns: 1fr; }
       .actions { grid-template-columns: repeat(2, minmax(0, 1fr)); }
@@ -142,16 +129,7 @@
   <main>
     <h1>자치회 쿠폰 명부</h1>
 
-    <section id="authSection">
-      <form id="authForm" class="auth-form">
-        <input id="passwordInput" type="password" autocomplete="current-password" placeholder="비밀번호" required />
-        <button type="submit" class="primary">확인</button>
-      </form>
-      <div id="authWarning" class="warning" role="alert"></div>
-    </section>
-
-    <section id="appSection" class="hidden">
-      <form id="couponForm">
+    <form id="couponForm">
         <div class="field">
           <label for="grade">학년</label>
           <select id="grade" required>
@@ -216,22 +194,12 @@
           </tr>
         </thead>
         <tbody id="rosterBody"></tbody>
-      </table>
-    </section>
+    </table>
   </main>
 
   <script>
-    // SHA3-512 digest of the access password.
-    const PASSWORD_SHA3_512 =
-      "d67a66a260995794c19d009131ecbba581fc8fe692440b4af4020fb46f9f297dcd8b953b1c4c753a03e92c37751b3efe80c340ff75a9eaeb774a87236c165fa4";
-    const CACHE_KEY = "jyes_coupon_entries_enc";
-    const KEY_STORAGE = "jyes_aes_key";
+    const CACHE_KEY = "jyes_coupon_entries";
 
-    const authSection = document.getElementById("authSection");
-    const appSection = document.getElementById("appSection");
-    const authForm = document.getElementById("authForm");
-    const passwordInput = document.getElementById("passwordInput");
-    const authWarning = document.getElementById("authWarning");
     const gradeEl = document.getElementById("grade");
     const classNumEl = document.getElementById("classNum");
     const studentNumSelect = document.getElementById("studentNumSelect");
@@ -242,9 +210,7 @@
     const rosterBody = document.getElementById("rosterBody");
     const form = document.getElementById("couponForm");
 
-    let entries = [];
-    let encryptedEntries = [];
-    let cryptoKey = null;
+    let entries = loadCache();
 
     for (let i = 1; i <= 29; i++) {
       const opt = document.createElement("option");
@@ -275,128 +241,6 @@
     bindCombo(studentNumSelect, studentNumInput);
     bindCombo(couponsSelect, couponsInput);
 
-    // Pure-JS SHA3-512 so password verification works offline without CDN dependencies.
-    const KECCAK_RC = [
-      0x0000000000000001n, 0x0000000000008082n, 0x800000000000808an, 0x8000000080008000n,
-      0x000000000000808bn, 0x0000000080000001n, 0x8000000080008081n, 0x8000000000008009n,
-      0x000000000000008an, 0x0000000000000088n, 0x0000000080008009n, 0x000000008000000an,
-      0x000000008000808bn, 0x800000000000008bn, 0x8000000000008089n, 0x8000000000008003n,
-      0x8000000000008002n, 0x8000000000000080n, 0x000000000000800an, 0x800000008000000an,
-      0x8000000080008081n, 0x8000000000008080n, 0x0000000080000001n, 0x8000000080008008n,
-    ];
-    const KECCAK_RHO = [
-      0, 1, 62, 28, 27, 36, 44, 6, 55, 20, 3, 10, 43, 25, 39, 41, 45, 15, 21, 8, 18, 2, 61, 56, 14,
-    ];
-    const M64 = 0xffffffffffffffffn;
-    const rotl64 = (x, n) => (n === 0 ? x : ((x << BigInt(n)) | (x >> BigInt(64 - n))) & M64);
-
-    function keccakF(s) {
-      const c = new Array(5);
-      const d = new Array(5);
-      const b = new Array(25);
-      for (let r = 0; r < 24; r++) {
-        for (let x = 0; x < 5; x++) c[x] = s[x] ^ s[x + 5] ^ s[x + 10] ^ s[x + 15] ^ s[x + 20];
-        for (let x = 0; x < 5; x++) d[x] = c[(x + 4) % 5] ^ rotl64(c[(x + 1) % 5], 1);
-        for (let i = 0; i < 25; i++) s[i] ^= d[i % 5];
-        for (let x = 0; x < 5; x++) {
-          for (let y = 0; y < 5; y++) {
-            b[y + 5 * ((2 * x + 3 * y) % 5)] = rotl64(s[x + 5 * y], KECCAK_RHO[x + 5 * y]);
-          }
-        }
-        for (let x = 0; x < 5; x++) {
-          for (let y = 0; y < 5; y++) {
-            s[x + 5 * y] = b[x + 5 * y] ^ ((~b[(x + 1) % 5 + 5 * y] & M64) & b[(x + 2) % 5 + 5 * y]);
-          }
-        }
-        s[0] ^= KECCAK_RC[r];
-      }
-    }
-
-    function sha3_512Hex(str) {
-      const bytes = new TextEncoder().encode(str);
-      const rate = 72;
-      const paddedLen = Math.ceil((bytes.length + 1) / rate) * rate;
-      const padded = new Uint8Array(paddedLen);
-      padded.set(bytes);
-      padded[bytes.length] ^= 0x06;
-      padded[paddedLen - 1] ^= 0x80;
-      const s = new Array(25).fill(0n);
-      const view = new DataView(padded.buffer);
-      for (let off = 0; off < paddedLen; off += rate) {
-        for (let i = 0; i < 9; i++) {
-          s[i] ^= view.getBigUint64(off + i * 8, true);
-        }
-        keccakF(s);
-      }
-      const out = new Uint8Array(64);
-      const ov = new DataView(out.buffer);
-      for (let i = 0; i < 8; i++) ov.setBigUint64(i * 8, s[i], true);
-      return Array.from(out, (byte) => byte.toString(16).padStart(2, "0")).join("");
-    }
-
-    function bytesToBase64(bytes) {
-      let binary = "";
-      for (const b of bytes) binary += String.fromCharCode(b);
-      return btoa(binary);
-    }
-
-    function base64ToBytes(b64) {
-      const binary = atob(b64);
-      const out = new Uint8Array(binary.length);
-      for (let i = 0; i < binary.length; i++) out[i] = binary.charCodeAt(i);
-      return out;
-    }
-
-    async function importAesKeyFromRaw(rawBytes) {
-      return crypto.subtle.importKey("raw", rawBytes, { name: "AES-GCM" }, false, ["encrypt", "decrypt"]);
-    }
-
-    async function deriveAndStoreKey(password) {
-      const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(`jyes-aes:${password}`));
-      const rawBytes = new Uint8Array(digest);
-      try {
-        sessionStorage.setItem(KEY_STORAGE, bytesToBase64(rawBytes));
-      } catch {
-        // Ignore sessionStorage restrictions.
-      }
-      cryptoKey = await importAesKeyFromRaw(rawBytes);
-    }
-
-    async function loadStoredKey() {
-      if (cryptoKey) return cryptoKey;
-      try {
-        const b64 = sessionStorage.getItem(KEY_STORAGE);
-        if (!b64) return null;
-        cryptoKey = await importAesKeyFromRaw(base64ToBytes(b64));
-        return cryptoKey;
-      } catch {
-        return null;
-      }
-    }
-
-    async function encryptEntry(entry, key) {
-      const iv = crypto.getRandomValues(new Uint8Array(12));
-      const encoded = new TextEncoder().encode(JSON.stringify(entry));
-      const encrypted = await crypto.subtle.encrypt({ name: "AES-GCM", iv }, key, encoded);
-      return {
-        iv: bytesToBase64(iv),
-        ciphertext: bytesToBase64(new Uint8Array(encrypted)),
-      };
-    }
-
-    async function decryptEntries(encList, key) {
-      const out = [];
-      for (const item of encList) {
-        const plainBuf = await crypto.subtle.decrypt(
-          { name: "AES-GCM", iv: base64ToBytes(item.iv) },
-          key,
-          base64ToBytes(item.ciphertext)
-        );
-        out.push(JSON.parse(new TextDecoder().decode(plainBuf)));
-      }
-      return out;
-    }
-
     function loadCache() {
       try {
         const raw = localStorage.getItem(CACHE_KEY);
@@ -426,25 +270,6 @@
       warningEl.classList.remove("show");
     }
 
-    function showLocked(message = "") {
-      appSection.classList.add("hidden");
-      authSection.classList.remove("hidden");
-      if (message) {
-        authWarning.textContent = message;
-        authWarning.classList.add("show");
-      } else {
-        authWarning.textContent = "";
-        authWarning.classList.remove("show");
-      }
-    }
-
-    function showUnlocked() {
-      authWarning.textContent = "";
-      authWarning.classList.remove("show");
-      authSection.classList.add("hidden");
-      appSection.classList.remove("hidden");
-    }
-
     function render() {
       rosterBody.innerHTML = "";
       if (entries.length === 0) {
@@ -469,45 +294,9 @@
       }
     }
 
-    async function unlockAndLoad() {
-      const key = await loadStoredKey();
-      if (!key) {
-        showLocked();
-        return;
-      }
-      showUnlocked();
-      encryptedEntries = loadCache();
-      try {
-        entries = await decryptEntries(encryptedEntries, key);
-        clearWarning();
-      } catch {
-        entries = [];
-        showWarning("복호화할 수 없는 데이터가 있습니다.");
-      }
-      render();
-    }
-
-    authForm.addEventListener("submit", async (e) => {
-      e.preventDefault();
-      const password = passwordInput.value;
-      if (sha3_512Hex(password) !== PASSWORD_SHA3_512) {
-        showLocked("비밀번호가 올바르지 않습니다.");
-        return;
-      }
-      await deriveAndStoreKey(password);
-      passwordInput.value = "";
-      await unlockAndLoad();
-    });
-
-    form.addEventListener("submit", async (e) => {
+    form.addEventListener("submit", (e) => {
       e.preventDefault();
       clearWarning();
-
-      const key = await loadStoredKey();
-      if (!key) {
-        showLocked("인증이 필요합니다.");
-        return;
-      }
 
       const grade = Number(gradeEl.value);
       const class_num = Number(classNumEl.value);
@@ -531,11 +320,8 @@
         return;
       }
 
-      const plainEntry = { grade, class_num, student_num, coupons };
-      const encPayload = await encryptEntry(plainEntry, key);
-      encryptedEntries.push(encPayload);
-      saveCache(encryptedEntries);
-      entries.push(plainEntry);
+      entries.push({ grade, class_num, student_num, coupons });
+      saveCache(entries);
       render();
 
       studentNumSelect.value = "";
@@ -550,7 +336,6 @@
       }
       clearWarning();
       entries = [];
-      encryptedEntries = [];
       try {
         localStorage.removeItem(CACHE_KEY);
       } catch {
@@ -889,7 +674,7 @@
       }, "image/png");
     });
 
-    unlockAndLoad();
+    render();
   </script>
 </body>
 </html>
