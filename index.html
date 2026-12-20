@@ -1,0 +1,895 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>자치회 쿠폰 명부</title>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      padding: 24px 16px;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Noto Sans KR", sans-serif;
+      background: #f6f7f9;
+      color: #111827;
+    }
+    main {
+      max-width: 720px;
+      margin: 0 auto;
+      background: #ffffff;
+      border: 1px solid #e5e7eb;
+      border-radius: 12px;
+      padding: 24px;
+    }
+    h1 {
+      margin: 0 0 20px;
+      font-size: 24px;
+      text-align: center;
+    }
+    form {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 12px;
+    }
+    .field {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    label {
+      font-size: 14px;
+      font-weight: 600;
+    }
+    .combo {
+      display: flex;
+      gap: 6px;
+    }
+    select, input, button {
+      height: 40px;
+      border: 1px solid #d1d5db;
+      border-radius: 8px;
+      padding: 0 10px;
+      font-size: 15px;
+      background: #ffffff;
+    }
+    select, input {
+      width: 100%;
+      min-width: 0;
+    }
+    .submit-row {
+      grid-column: 1 / -1;
+      display: flex;
+      gap: 8px;
+      margin-top: 4px;
+    }
+    button {
+      cursor: pointer;
+      font-weight: 600;
+    }
+    .primary {
+      flex: 1;
+      background: #2563eb;
+      border-color: #2563eb;
+      color: #ffffff;
+    }
+    .secondary {
+      background: #f3f4f6;
+      color: #111827;
+    }
+    .danger {
+      background: #fef2f2;
+      border-color: #fecaca;
+      color: #b91c1c;
+    }
+    .warning {
+      display: none;
+      margin-top: 14px;
+      padding: 10px 12px;
+      border-radius: 8px;
+      background: #fef2f2;
+      border: 1px solid #fecaca;
+      color: #b91c1c;
+      font-size: 14px;
+      font-weight: 600;
+    }
+    .warning.show {
+      display: block;
+    }
+    .actions {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 8px;
+      margin-top: 18px;
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      margin-top: 16px;
+      font-size: 15px;
+    }
+    th, td {
+      border: 1px solid #e5e7eb;
+      padding: 10px 8px;
+      text-align: center;
+    }
+    th {
+      background: #f9fafb;
+      font-weight: 600;
+    }
+    .empty {
+      color: #6b7280;
+    }
+    .hidden {
+      display: none;
+    }
+    .auth-form {
+      display: flex;
+      gap: 8px;
+    }
+    .auth-form input {
+      flex: 1;
+    }
+    .auth-form button {
+      width: 96px;
+    }
+    @media (max-width: 560px) {
+      form { grid-template-columns: 1fr; }
+      .actions { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>자치회 쿠폰 명부</h1>
+
+    <section id="authSection">
+      <form id="authForm" class="auth-form">
+        <input id="passwordInput" type="password" autocomplete="current-password" placeholder="비밀번호" required />
+        <button type="submit" class="primary">확인</button>
+      </form>
+      <div id="authWarning" class="warning" role="alert"></div>
+    </section>
+
+    <section id="appSection" class="hidden">
+      <form id="couponForm">
+        <div class="field">
+          <label for="grade">학년</label>
+          <select id="grade" required>
+            <option value="4">4학년</option>
+            <option value="5">5학년</option>
+            <option value="6">6학년</option>
+          </select>
+        </div>
+
+        <div class="field">
+          <label for="classNum">반</label>
+          <select id="classNum" required>
+            <option value="1">1반</option>
+            <option value="2">2반</option>
+            <option value="3">3반</option>
+          </select>
+        </div>
+
+        <div class="field">
+          <label for="studentNumInput">번호</label>
+          <div class="combo">
+            <select id="studentNumSelect" aria-label="번호 선택">
+              <option value="">선택</option>
+            </select>
+            <input id="studentNumInput" type="number" min="1" max="29" inputmode="numeric" placeholder="직접 입력" required />
+          </div>
+        </div>
+
+        <div class="field">
+          <label for="couponsInput">쿠폰수</label>
+          <div class="combo">
+            <select id="couponsSelect" aria-label="쿠폰수 선택">
+              <option value="">선택</option>
+            </select>
+            <input id="couponsInput" type="number" min="1" inputmode="numeric" placeholder="직접 입력" required />
+          </div>
+        </div>
+
+        <div class="submit-row">
+          <button type="submit" class="primary">등록</button>
+        </div>
+      </form>
+
+      <div id="warning" class="warning" role="alert"></div>
+
+      <div class="actions">
+        <button type="button" id="exportExcelBtn" class="secondary">엑셀 시트 내보내기</button>
+        <button type="button" id="exportImageBtn" class="secondary">이미지 내보내기</button>
+        <button type="button" id="exportJsonBtn" class="secondary">.json 내보내기</button>
+        <button type="button" id="exportSqliteBtn" class="secondary">.sqlite 내보내기</button>
+        <button type="button" id="exportDbBtn" class="secondary">.db 내보내기</button>
+        <button type="button" id="resetBtn" class="danger">초기화</button>
+      </div>
+
+      <table>
+        <thead>
+          <tr>
+            <th>학년</th>
+            <th>반</th>
+            <th>번호</th>
+            <th>쿠폰수</th>
+          </tr>
+        </thead>
+        <tbody id="rosterBody"></tbody>
+      </table>
+    </section>
+  </main>
+
+  <script>
+    // SHA3-512 digest of the access password.
+    const PASSWORD_SHA3_512 =
+      "d67a66a260995794c19d009131ecbba581fc8fe692440b4af4020fb46f9f297dcd8b953b1c4c753a03e92c37751b3efe80c340ff75a9eaeb774a87236c165fa4";
+    const CACHE_KEY = "jyes_coupon_entries_enc";
+    const KEY_STORAGE = "jyes_aes_key";
+
+    const authSection = document.getElementById("authSection");
+    const appSection = document.getElementById("appSection");
+    const authForm = document.getElementById("authForm");
+    const passwordInput = document.getElementById("passwordInput");
+    const authWarning = document.getElementById("authWarning");
+    const gradeEl = document.getElementById("grade");
+    const classNumEl = document.getElementById("classNum");
+    const studentNumSelect = document.getElementById("studentNumSelect");
+    const studentNumInput = document.getElementById("studentNumInput");
+    const couponsSelect = document.getElementById("couponsSelect");
+    const couponsInput = document.getElementById("couponsInput");
+    const warningEl = document.getElementById("warning");
+    const rosterBody = document.getElementById("rosterBody");
+    const form = document.getElementById("couponForm");
+
+    let entries = [];
+    let encryptedEntries = [];
+    let cryptoKey = null;
+
+    for (let i = 1; i <= 29; i++) {
+      const opt = document.createElement("option");
+      opt.value = String(i);
+      opt.textContent = `${i}번`;
+      studentNumSelect.appendChild(opt);
+    }
+
+    for (let i = 1; i <= 10; i++) {
+      const opt = document.createElement("option");
+      opt.value = String(i);
+      opt.textContent = `${i}개`;
+      couponsSelect.appendChild(opt);
+    }
+
+    function bindCombo(selectEl, inputEl) {
+      selectEl.addEventListener("change", () => {
+        if (selectEl.value !== "") {
+          inputEl.value = selectEl.value;
+        }
+      });
+      inputEl.addEventListener("input", () => {
+        const match = Array.from(selectEl.options).some((o) => o.value === inputEl.value);
+        selectEl.value = match ? inputEl.value : "";
+      });
+    }
+
+    bindCombo(studentNumSelect, studentNumInput);
+    bindCombo(couponsSelect, couponsInput);
+
+    // Pure-JS SHA3-512 so password verification works offline without CDN dependencies.
+    const KECCAK_RC = [
+      0x0000000000000001n, 0x0000000000008082n, 0x800000000000808an, 0x8000000080008000n,
+      0x000000000000808bn, 0x0000000080000001n, 0x8000000080008081n, 0x8000000000008009n,
+      0x000000000000008an, 0x0000000000000088n, 0x0000000080008009n, 0x000000008000000an,
+      0x000000008000808bn, 0x800000000000008bn, 0x8000000000008089n, 0x8000000000008003n,
+      0x8000000000008002n, 0x8000000000000080n, 0x000000000000800an, 0x800000008000000an,
+      0x8000000080008081n, 0x8000000000008080n, 0x0000000080000001n, 0x8000000080008008n,
+    ];
+    const KECCAK_RHO = [
+      0, 1, 62, 28, 27, 36, 44, 6, 55, 20, 3, 10, 43, 25, 39, 41, 45, 15, 21, 8, 18, 2, 61, 56, 14,
+    ];
+    const M64 = 0xffffffffffffffffn;
+    const rotl64 = (x, n) => (n === 0 ? x : ((x << BigInt(n)) | (x >> BigInt(64 - n))) & M64);
+
+    function keccakF(s) {
+      const c = new Array(5);
+      const d = new Array(5);
+      const b = new Array(25);
+      for (let r = 0; r < 24; r++) {
+        for (let x = 0; x < 5; x++) c[x] = s[x] ^ s[x + 5] ^ s[x + 10] ^ s[x + 15] ^ s[x + 20];
+        for (let x = 0; x < 5; x++) d[x] = c[(x + 4) % 5] ^ rotl64(c[(x + 1) % 5], 1);
+        for (let i = 0; i < 25; i++) s[i] ^= d[i % 5];
+        for (let x = 0; x < 5; x++) {
+          for (let y = 0; y < 5; y++) {
+            b[y + 5 * ((2 * x + 3 * y) % 5)] = rotl64(s[x + 5 * y], KECCAK_RHO[x + 5 * y]);
+          }
+        }
+        for (let x = 0; x < 5; x++) {
+          for (let y = 0; y < 5; y++) {
+            s[x + 5 * y] = b[x + 5 * y] ^ ((~b[(x + 1) % 5 + 5 * y] & M64) & b[(x + 2) % 5 + 5 * y]);
+          }
+        }
+        s[0] ^= KECCAK_RC[r];
+      }
+    }
+
+    function sha3_512Hex(str) {
+      const bytes = new TextEncoder().encode(str);
+      const rate = 72;
+      const paddedLen = Math.ceil((bytes.length + 1) / rate) * rate;
+      const padded = new Uint8Array(paddedLen);
+      padded.set(bytes);
+      padded[bytes.length] ^= 0x06;
+      padded[paddedLen - 1] ^= 0x80;
+      const s = new Array(25).fill(0n);
+      const view = new DataView(padded.buffer);
+      for (let off = 0; off < paddedLen; off += rate) {
+        for (let i = 0; i < 9; i++) {
+          s[i] ^= view.getBigUint64(off + i * 8, true);
+        }
+        keccakF(s);
+      }
+      const out = new Uint8Array(64);
+      const ov = new DataView(out.buffer);
+      for (let i = 0; i < 8; i++) ov.setBigUint64(i * 8, s[i], true);
+      return Array.from(out, (byte) => byte.toString(16).padStart(2, "0")).join("");
+    }
+
+    function bytesToBase64(bytes) {
+      let binary = "";
+      for (const b of bytes) binary += String.fromCharCode(b);
+      return btoa(binary);
+    }
+
+    function base64ToBytes(b64) {
+      const binary = atob(b64);
+      const out = new Uint8Array(binary.length);
+      for (let i = 0; i < binary.length; i++) out[i] = binary.charCodeAt(i);
+      return out;
+    }
+
+    async function importAesKeyFromRaw(rawBytes) {
+      return crypto.subtle.importKey("raw", rawBytes, { name: "AES-GCM" }, false, ["encrypt", "decrypt"]);
+    }
+
+    async function deriveAndStoreKey(password) {
+      const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(`jyes-aes:${password}`));
+      const rawBytes = new Uint8Array(digest);
+      try {
+        sessionStorage.setItem(KEY_STORAGE, bytesToBase64(rawBytes));
+      } catch {
+        // Ignore sessionStorage restrictions.
+      }
+      cryptoKey = await importAesKeyFromRaw(rawBytes);
+    }
+
+    async function loadStoredKey() {
+      if (cryptoKey) return cryptoKey;
+      try {
+        const b64 = sessionStorage.getItem(KEY_STORAGE);
+        if (!b64) return null;
+        cryptoKey = await importAesKeyFromRaw(base64ToBytes(b64));
+        return cryptoKey;
+      } catch {
+        return null;
+      }
+    }
+
+    async function encryptEntry(entry, key) {
+      const iv = crypto.getRandomValues(new Uint8Array(12));
+      const encoded = new TextEncoder().encode(JSON.stringify(entry));
+      const encrypted = await crypto.subtle.encrypt({ name: "AES-GCM", iv }, key, encoded);
+      return {
+        iv: bytesToBase64(iv),
+        ciphertext: bytesToBase64(new Uint8Array(encrypted)),
+      };
+    }
+
+    async function decryptEntries(encList, key) {
+      const out = [];
+      for (const item of encList) {
+        const plainBuf = await crypto.subtle.decrypt(
+          { name: "AES-GCM", iv: base64ToBytes(item.iv) },
+          key,
+          base64ToBytes(item.ciphertext)
+        );
+        out.push(JSON.parse(new TextDecoder().decode(plainBuf)));
+      }
+      return out;
+    }
+
+    function loadCache() {
+      try {
+        const raw = localStorage.getItem(CACHE_KEY);
+        const parsed = raw ? JSON.parse(raw) : [];
+        return Array.isArray(parsed) ? parsed : [];
+      } catch {
+        return [];
+      }
+    }
+
+    function saveCache(list) {
+      try {
+        localStorage.setItem(CACHE_KEY, JSON.stringify(list));
+      } catch {
+        // Ignore storage quota errors cleanly.
+      }
+    }
+
+    function showWarning(message, popup = false) {
+      warningEl.textContent = message;
+      warningEl.classList.add("show");
+      if (popup) alert(message);
+    }
+
+    function clearWarning() {
+      warningEl.textContent = "";
+      warningEl.classList.remove("show");
+    }
+
+    function showLocked(message = "") {
+      appSection.classList.add("hidden");
+      authSection.classList.remove("hidden");
+      if (message) {
+        authWarning.textContent = message;
+        authWarning.classList.add("show");
+      } else {
+        authWarning.textContent = "";
+        authWarning.classList.remove("show");
+      }
+    }
+
+    function showUnlocked() {
+      authWarning.textContent = "";
+      authWarning.classList.remove("show");
+      authSection.classList.add("hidden");
+      appSection.classList.remove("hidden");
+    }
+
+    function render() {
+      rosterBody.innerHTML = "";
+      if (entries.length === 0) {
+        const tr = document.createElement("tr");
+        const td = document.createElement("td");
+        td.colSpan = 4;
+        td.className = "empty";
+        td.textContent = "등록된 항목이 없습니다.";
+        tr.appendChild(td);
+        rosterBody.appendChild(tr);
+        return;
+      }
+
+      for (const item of entries) {
+        const tr = document.createElement("tr");
+        for (const val of [item.grade, item.class_num, item.student_num, item.coupons]) {
+          const td = document.createElement("td");
+          td.textContent = String(val);
+          tr.appendChild(td);
+        }
+        rosterBody.appendChild(tr);
+      }
+    }
+
+    async function unlockAndLoad() {
+      const key = await loadStoredKey();
+      if (!key) {
+        showLocked();
+        return;
+      }
+      showUnlocked();
+      encryptedEntries = loadCache();
+      try {
+        entries = await decryptEntries(encryptedEntries, key);
+        clearWarning();
+      } catch {
+        entries = [];
+        showWarning("복호화할 수 없는 데이터가 있습니다.");
+      }
+      render();
+    }
+
+    authForm.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const password = passwordInput.value;
+      if (sha3_512Hex(password) !== PASSWORD_SHA3_512) {
+        showLocked("비밀번호가 올바르지 않습니다.");
+        return;
+      }
+      await deriveAndStoreKey(password);
+      passwordInput.value = "";
+      await unlockAndLoad();
+    });
+
+    form.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      clearWarning();
+
+      const key = await loadStoredKey();
+      if (!key) {
+        showLocked("인증이 필요합니다.");
+        return;
+      }
+
+      const grade = Number(gradeEl.value);
+      const class_num = Number(classNumEl.value);
+      const student_num = Number(studentNumInput.value);
+      const coupons = Number(couponsInput.value);
+
+      if (!Number.isInteger(student_num) || student_num < 1 || student_num > 29) {
+        showWarning("번호는 1부터 29 사이의 정수를 입력하세요.", true);
+        return;
+      }
+      if (!Number.isInteger(coupons) || coupons < 1) {
+        showWarning("쿠폰수는 1 이상의 정수를 입력하세요.", true);
+        return;
+      }
+
+      const dup = entries.some(
+        (item) => item.grade === grade && item.class_num === class_num && item.student_num === student_num
+      );
+      if (dup) {
+        showWarning(`경고: ${grade}학년 ${class_num}반 ${student_num}번은 이미 입력되었습니다.`, true);
+        return;
+      }
+
+      const plainEntry = { grade, class_num, student_num, coupons };
+      const encPayload = await encryptEntry(plainEntry, key);
+      encryptedEntries.push(encPayload);
+      saveCache(encryptedEntries);
+      entries.push(plainEntry);
+      render();
+
+      studentNumSelect.value = "";
+      studentNumInput.value = "";
+      couponsSelect.value = "";
+      couponsInput.value = "";
+    });
+
+    document.getElementById("resetBtn").addEventListener("click", () => {
+      if (!confirm("명부를 모두 초기화할까요?")) {
+        return;
+      }
+      clearWarning();
+      entries = [];
+      encryptedEntries = [];
+      try {
+        localStorage.removeItem(CACHE_KEY);
+      } catch {
+        // Ignore storage errors cleanly.
+      }
+      studentNumSelect.value = "";
+      studentNumInput.value = "";
+      couponsSelect.value = "";
+      couponsInput.value = "";
+      render();
+    });
+
+    function downloadBlob(blob, filename) {
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = filename;
+      a.click();
+      URL.revokeObjectURL(url);
+    }
+
+    function escapeXml(str) {
+      return String(str)
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;");
+    }
+
+    function crc32(bytes) {
+      let crc = 0xffffffff;
+      for (const b of bytes) {
+        crc ^= b;
+        for (let j = 0; j < 8; j++) {
+          crc = (crc >>> 1) ^ (crc & 1 ? 0xedb88320 : 0);
+        }
+      }
+      return (crc ^ 0xffffffff) >>> 0;
+    }
+
+    function buildZipBlob(files) {
+      const enc = new TextEncoder();
+      const parts = [];
+      const central = [];
+      let offset = 0;
+
+      for (const [name, content] of files) {
+        const nameBytes = enc.encode(name);
+        const dataBytes = enc.encode(content);
+        const crc = crc32(dataBytes);
+
+        const localHeader = new Uint8Array(30 + nameBytes.length);
+        const lv = new DataView(localHeader.buffer);
+        lv.setUint32(0, 0x04034b50, true);
+        lv.setUint16(4, 20, true);
+        lv.setUint16(6, 0x0800, true);
+        lv.setUint16(8, 0, true);
+        lv.setUint32(14, crc, true);
+        lv.setUint32(18, dataBytes.length, true);
+        lv.setUint32(22, dataBytes.length, true);
+        lv.setUint16(26, nameBytes.length, true);
+        localHeader.set(nameBytes, 30);
+
+        parts.push(localHeader, dataBytes);
+
+        const cdHeader = new Uint8Array(46 + nameBytes.length);
+        const cv = new DataView(cdHeader.buffer);
+        cv.setUint32(0, 0x02014b50, true);
+        cv.setUint16(4, 20, true);
+        cv.setUint16(6, 20, true);
+        cv.setUint16(8, 0x0800, true);
+        cv.setUint16(10, 0, true);
+        cv.setUint32(16, crc, true);
+        cv.setUint32(20, dataBytes.length, true);
+        cv.setUint32(24, dataBytes.length, true);
+        cv.setUint16(28, nameBytes.length, true);
+        cv.setUint32(42, offset, true);
+        cdHeader.set(nameBytes, 46);
+        central.push(cdHeader);
+
+        offset += localHeader.length + dataBytes.length;
+      }
+
+      const cdSize = central.reduce((sum, arr) => sum + arr.length, 0);
+      const eocd = new Uint8Array(22);
+      const ev = new DataView(eocd.buffer);
+      ev.setUint32(0, 0x06054b50, true);
+      ev.setUint16(8, files.length, true);
+      ev.setUint16(10, files.length, true);
+      ev.setUint32(12, cdSize, true);
+      ev.setUint32(16, offset, true);
+
+      return new Blob([...parts, ...central, eocd], {
+        type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+      });
+    }
+
+    function buildXlsxBlob(rows) {
+      const headers = ["학년", "반", "번호", "쿠폰수"];
+      const col = (i) => String.fromCharCode(65 + i);
+      const headerXml = headers
+        .map((h, c) => `<c r="${col(c)}1" t="inlineStr"><is><t>${escapeXml(h)}</t></is></c>`)
+        .join("");
+      const xmlRows = [`<row r="1">${headerXml}</row>`];
+
+      rows.forEach((entry, idx) => {
+        const r = idx + 2;
+        const vals = [entry.grade, entry.class_num, entry.student_num, entry.coupons];
+        const cells = vals.map((v, c) => `<c r="${col(c)}${r}"><v>${Number(v)}</v></c>`).join("");
+        xmlRows.push(`<row r="${r}">${cells}</row>`);
+      });
+
+      return buildZipBlob([
+        [
+          "[Content_Types].xml",
+          '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
+            '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">' +
+            '<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>' +
+            '<Default Extension="xml" ContentType="application/xml"/>' +
+            '<Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/>' +
+            '<Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>' +
+            "</Types>",
+        ],
+        [
+          "_rels/.rels",
+          '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
+            '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">' +
+            '<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/>' +
+            "</Relationships>",
+        ],
+        [
+          "xl/workbook.xml",
+          '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
+            '<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" ' +
+            'xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">' +
+            '<sheets><sheet name="자치회 쿠폰 명부" sheetId="1" r:id="rId1"/></sheets></workbook>',
+        ],
+        [
+          "xl/_rels/workbook.xml.rels",
+          '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
+            '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">' +
+            '<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/>' +
+            "</Relationships>",
+        ],
+        [
+          "xl/worksheets/sheet1.xml",
+          '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
+            '<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">' +
+            `<sheetData>${xmlRows.join("")}</sheetData></worksheet>`,
+        ],
+      ]);
+    }
+
+    function encodeVarint(n) {
+      let v = BigInt(n);
+      if (v < 0n) v = BigInt.asUintN(64, v);
+      if (v <= 0x7fn) return [Number(v)];
+      const parts = [Number(v & 0x7fn)];
+      v >>= 7n;
+      while (v > 0n) {
+        parts.push(Number((v & 0x7fn) | 0x80n));
+        v >>= 7n;
+      }
+      return parts.reverse();
+    }
+
+    function encodeSqliteRecord(cols) {
+      const enc = new TextEncoder();
+      const serials = [];
+      const body = [];
+      for (const col of cols) {
+        if (col === null) {
+          serials.push(0);
+        } else if (typeof col === "string") {
+          const b = enc.encode(col);
+          serials.push(...encodeVarint(b.length * 2 + 13));
+          body.push(...b);
+        } else {
+          const n = Number(col);
+          if (n === 0) serials.push(8);
+          else if (n === 1) serials.push(9);
+          else if (n >= -128 && n <= 127) {
+            serials.push(1);
+            body.push(n & 0xff);
+          } else if (n >= -32768 && n <= 32767) {
+            serials.push(2);
+            body.push((n >> 8) & 0xff, n & 0xff);
+          } else {
+            serials.push(4);
+            body.push((n >>> 24) & 0xff, (n >>> 16) & 0xff, (n >>> 8) & 0xff, n & 0xff);
+          }
+        }
+      }
+      let hdrLen = serials.length + 1;
+      if (hdrLen > 127) hdrLen += 1;
+      return new Uint8Array([...encodeVarint(hdrLen), ...serials, ...body]);
+    }
+
+    function makeSqliteCell(rowid, cols) {
+      const rec = encodeSqliteRecord(cols);
+      return new Uint8Array([...encodeVarint(rec.length), ...encodeVarint(rowid), ...rec]);
+    }
+
+    function writeSqliteLeafPage(pageBuf, headerOffset, cells, pageSize) {
+      const view = new DataView(pageBuf.buffer, pageBuf.byteOffset, pageBuf.byteLength);
+      let pos = pageSize;
+      const ptrs = [];
+      for (const cell of cells) {
+        pos -= cell.length;
+        pageBuf.set(cell, pos);
+        ptrs.push(pos);
+      }
+      pageBuf[headerOffset] = 0x0d;
+      view.setUint16(headerOffset + 1, 0, false);
+      view.setUint16(headerOffset + 3, cells.length, false);
+      view.setUint16(headerOffset + 5, pos, false);
+      pageBuf[headerOffset + 7] = 0;
+      for (let i = 0; i < ptrs.length; i++) {
+        view.setUint16(headerOffset + 8 + i * 2, ptrs[i], false);
+      }
+    }
+
+    // shortcut: single 16KB leaf page holds ~1,000 rows, split pages or load sql.js if roster grows beyond that
+    function buildSqliteBytes(rows) {
+      const pageSize = 16384;
+      const db = new Uint8Array(pageSize * 2);
+      const view = new DataView(db.buffer);
+      db.set(new TextEncoder().encode("SQLite format 3\0"), 0);
+      view.setUint16(16, pageSize, false);
+      db[18] = 1;
+      db[19] = 1;
+      db[21] = 64;
+      db[22] = 32;
+      db[23] = 32;
+      view.setUint32(24, 1, false);
+      view.setUint32(28, 2, false);
+      view.setUint32(40, 1, false);
+      view.setUint32(44, 4, false);
+      view.setUint32(56, 1, false);
+      view.setUint32(92, 1, false);
+      view.setUint32(96, 3045000, false);
+
+      const schemaSql =
+        "CREATE TABLE coupon_entries (id INTEGER PRIMARY KEY, grade INTEGER, class_num INTEGER, student_num INTEGER, coupons INTEGER)";
+      const schemaCell = makeSqliteCell(1, ["table", "coupon_entries", "coupon_entries", 2, schemaSql]);
+      writeSqliteLeafPage(db.subarray(0, pageSize), 100, [schemaCell], pageSize);
+
+      const rowCells = rows.map((r, i) => makeSqliteCell(i + 1, [null, r.grade, r.class_num, r.student_num, r.coupons]));
+      writeSqliteLeafPage(db.subarray(pageSize, pageSize * 2), 0, rowCells, pageSize);
+      return db;
+    }
+
+    function requireEntries() {
+      if (entries.length === 0) {
+        showWarning("내보낼 명부가 없습니다.", true);
+        return false;
+      }
+      return true;
+    }
+
+    document.getElementById("exportExcelBtn").addEventListener("click", () => {
+      if (!requireEntries()) return;
+      downloadBlob(buildXlsxBlob(entries), "자치회_쿠폰_명부.xlsx");
+    });
+
+    document.getElementById("exportJsonBtn").addEventListener("click", () => {
+      if (!requireEntries()) return;
+      const blob = new Blob([JSON.stringify(entries, null, 2)], { type: "application/json; charset=UTF-8" });
+      downloadBlob(blob, "자치회_쿠폰_명부.json");
+    });
+
+    document.getElementById("exportSqliteBtn").addEventListener("click", () => {
+      if (!requireEntries()) return;
+      const blob = new Blob([buildSqliteBytes(entries)], { type: "application/x-sqlite3" });
+      downloadBlob(blob, "자치회_쿠폰_명부.sqlite");
+    });
+
+    document.getElementById("exportDbBtn").addEventListener("click", () => {
+      if (!requireEntries()) return;
+      const blob = new Blob([buildSqliteBytes(entries)], { type: "application/x-sqlite3" });
+      downloadBlob(blob, "자치회_쿠폰_명부.db");
+    });
+
+    document.getElementById("exportImageBtn").addEventListener("click", () => {
+      if (!requireEntries()) return;
+
+      const cols = ["학년", "반", "번호", "쿠폰수"];
+      const colWidths = [110, 110, 110, 130];
+      const tableWidth = colWidths.reduce((a, b) => a + b, 0);
+      const pad = 24;
+      const titleHeight = 48;
+      const rowHeight = 36;
+      const width = tableWidth + pad * 2;
+      const height = pad * 2 + titleHeight + rowHeight * (entries.length + 1);
+
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      const canvas = document.createElement("canvas");
+      canvas.width = width * dpr;
+      canvas.height = height * dpr;
+      const ctx = canvas.getContext("2d");
+      ctx.scale(dpr, dpr);
+
+      ctx.fillStyle = "#ffffff";
+      ctx.fillRect(0, 0, width, height);
+
+      ctx.fillStyle = "#111827";
+      ctx.font = "bold 20px sans-serif";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillText("자치회 쿠폰 명부", width / 2, pad + 18);
+
+      const startY = pad + titleHeight;
+      const rows = [cols, ...entries.map((r) => [r.grade, r.class_num, r.student_num, r.coupons])];
+
+      rows.forEach((row, rIdx) => {
+        const y = startY + rIdx * rowHeight;
+        let x = pad;
+        row.forEach((val, cIdx) => {
+          const w = colWidths[cIdx];
+          if (rIdx === 0) {
+            ctx.fillStyle = "#f3f4f6";
+            ctx.fillRect(x, y, w, rowHeight);
+          }
+          ctx.strokeStyle = "#d1d5db";
+          ctx.strokeRect(x, y, w, rowHeight);
+          ctx.fillStyle = "#111827";
+          ctx.font = rIdx === 0 ? "bold 15px sans-serif" : "15px sans-serif";
+          ctx.fillText(String(val), x + w / 2, y + rowHeight / 2);
+          x += w;
+        });
+      });
+
+      canvas.toBlob((blob) => {
+        if (!blob) return;
+        downloadBlob(blob, "자치회_쿠폰_명부.png");
+      }, "image/png");
+    });
+
+    unlockAndLoad();
+  </script>
+</body>
+</html>
