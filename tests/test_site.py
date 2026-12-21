@@ -24,6 +24,8 @@ class StaticSiteTest(unittest.TestCase):
         self.assertNotIn("PASSWORD_SHA3_512", self.html)
         self.assertNotIn("passwordInput", self.html)
         self.assertNotIn("authForm", self.html)
+        self.assertIn("totalPeople", self.html)
+        self.assertIn("totalCoupons", self.html)
 
     def test_xlsx_and_sqlite_exports(self):
         with tempfile.TemporaryDirectory() as tmp:
